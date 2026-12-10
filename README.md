@@ -248,8 +248,10 @@ python demo_sql.py \
 
 ## References
 
-1. **Junxian He, Chunting Zhou, Xuezhe Ma, Taylor Berg-Kirkpatrick, & Graham Neubig** (2021). *Towards a Unified View of Parameter-Efficient Transfer Learning*. ICLR 2022 (`arXiv:2110.04366`).
-2. **Tim Dettmers, Artidoro Pagnoni, Ari Holtzman, & Luke Zettlemoyer** (2023). *QLoRA: Efficient Finetuning of Quantized LLMs*. NeurIPS 2023 (`arXiv:2305.14314`).
-3. **Edward J. Hu et al.** (2021). *LoRA: Low-Rank Adaptation of Large Language Models*. ICLR 2022 (`arXiv:2106.09685`).
-4. **Xiang Lisa Li & Percy Liang** (2021). *Prefix-Tuning: Optimizing Continuous Prompts for Generation*. ACL 2021 (`arXiv:2101.00190`).
-5. **Neil Houlsby et al.** (2019). *Parameter-Efficient Transfer Learning for NLP*. ICML 2019 (`arXiv:1902.00751`).
+| Paper | Authors | Venue |
+| :--- | :--- | :---: |
+| [Towards a unified view of parameter-efficient transfer learning](https://arxiv.org/abs/2110.04366) | Junxian He, Chunting Zhou, Xuezhe Ma, Taylor Berg-Kirkpatrick, Graham Neubig | ICLR 2022 |
+| [QLoRA: efficient finetuning of quantized LLMs](https://arxiv.org/abs/2305.14314) | Tim Dettmers, Artidoro Pagnoni, Ari Holtzman, Luke Zettlemoyer | NeurIPS 2023 |
+| [LoRA: low-rank adaptation of large language models](https://arxiv.org/abs/2106.09685) | Edward Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, Weizhu Chen | ICLR 2022 |
+| [Prefix-tuning: optimizing continuous prompts for generation](https://arxiv.org/abs/2101.00190) | Xiang Lisa Li, Percy Liang | ACL 2021 |
+| [Parameter-efficient transfer learning for NLP](https://arxiv.org/abs/1902.00751) | Neil Houlsby, Andrei Giurgiu, Stanislaw Jastrzebski, Bruna Morrone, Quentin De Laroussilhe, Andrea Gesmundo, Mona Attariyan, Sylvain Gelly | ICML 2019 |
