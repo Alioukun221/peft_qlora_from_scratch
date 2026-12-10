@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "peft-qlora-from-scratch"
+version = "0.1.0"
+description = "From-scratch Unified PEFT (He et al., 2021: LoRA, Sequential/Parallel Adapters, Prefix-Tuning, MAM Adapter) and 4-bit NF4 QLoRA (Dettmers et al., 2023) evaluated on Schema-Grounded Text-to-SQL."
+readme = "README.md"
+authors = [
+    { name = "Alioukun221", email = "bmouhamadoualiou@ept.sn" }
+]
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "torch>=2.2.0",
+    "transformers>=4.44.0",
+    "datasets>=2.19.0",
+    "safetensors>=0.4.3",
+    "huggingface-hub>=0.24.0",
+    "numpy>=1.26.0",
+    "pyyaml>=6.0",
+    "tqdm>=4.66.0",
+    "matplotlib>=3.8.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+]
+kaggle = [
+    "kaggle-compute>=0.1.0",
+]
+
+[project.scripts]
+peft-sql-prepare = "peft_qlora.cli:prepare_main"
+peft-sql-train = "peft_qlora.cli:train_main"
+peft-sql-eval = "peft_qlora.cli:eval_main"
+peft-sql-sweep = "peft_qlora.cli:sweep_main"
+peft-sql-plot = "peft_qlora.cli:plot_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra -q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]

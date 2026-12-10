@@ -1,0 +1,39 @@
+run_name: qwen25_05b_qlora_nf4
+model_name: Qwen/Qwen2.5-0.5B
+output_dir: artifacts
+
+peft:
+  method: qlora          # Dettmers et al. (2023): 4-bit NF4 + Double Quantization + FP32 LoRA
+  rank: 20               # 2,703,360 trainable params (~0.55%, iso-budget with configs/lora.yaml)
+  lora_alpha: 40.0
+  lora_dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+  quantize_4bit: true
+  nf4_block_size: 64
+  double_quant: true
+  double_quant_block_size: 256
+
+data:
+  dataset_name: b-mc2/sql-create-context
+  train_size: 10000
+  val_size: 1000
+  test_size: 1000
+  max_seq_len: 384
+  max_new_tokens: 128
+  seed: 42
+
+train:
+  epochs: 3
+  batch_size: 8
+  eval_batch_size: 16
+  grad_accum_steps: 4
+  lr: 0.0002
+  weight_decay: 0.01
+  warmup_ratio: 0.06
+  max_grad_norm: 1.0
+  precision: auto
+  log_every: 25
+  eval_gen_samples: 200
+  final_test_samples: 500
+  save_adapter: true
+  seed: 42

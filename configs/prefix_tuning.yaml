@@ -1,0 +1,36 @@
+run_name: qwen25_05b_prefix_l32
+model_name: Qwen/Qwen2.5-0.5B
+output_dir: artifacts
+
+peft:
+  method: prefix_tuning
+  prefix_length: 32      # Folds to 196,608 static GQA KV floats at inference
+  prefix_mid_dim: 256
+  prefix_dropout: 0.0
+  use_prefix_mlp: true
+  quantize_4bit: false
+
+data:
+  dataset_name: b-mc2/sql-create-context
+  train_size: 10000
+  val_size: 1000
+  test_size: 1000
+  max_seq_len: 384
+  max_new_tokens: 128
+  seed: 42
+
+train:
+  epochs: 3
+  batch_size: 8
+  eval_batch_size: 16
+  grad_accum_steps: 4
+  lr: 0.0003
+  weight_decay: 0.01
+  warmup_ratio: 0.06
+  max_grad_norm: 1.0
+  precision: auto
+  log_every: 25
+  eval_gen_samples: 200
+  final_test_samples: 500
+  save_adapter: true
+  seed: 42

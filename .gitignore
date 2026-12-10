@@ -1,0 +1,28 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Kaggle Compute (krun) local staging & state
+.krc/
+krc_outputs/
+outputs/
+
+# Experiment outputs, checkpoints, and dataset caches
+artifacts/
+checkpoints/
+dataset_cache/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+
+# OS metadata
+.DS_Store

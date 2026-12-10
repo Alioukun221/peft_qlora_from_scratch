@@ -1,0 +1,16 @@
+# Excluded when bundling code to Kaggle via `krun` (kaggle-compute)
+.git
+.venv
+.pytest_cache
+.ruff_cache
+.krc
+krc_outputs
+outputs
+artifacts
+checkpoints
+dataset_cache
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
