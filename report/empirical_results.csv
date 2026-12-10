@@ -1,0 +1,8 @@
+run_name,method,trainable_params,trainable_pct,effective_inference_params,model_storage_mb,peak_vram_mb,tokens_per_sec,val_loss,before_em_pct,after_em_pct,after_schema_exec_pct,after_syntax_valid_pct,after_token_f1_pct
+qwen25_05b_prefix_l32,prefix_tuning,1837312,0.3705,196608,949.302,6664.79,3837.8,0.07725,0.6,68.4,94.6,97.6,94.95
+qwen25_05b_seq_adapter_b64,sequential_adapter,2752512,0.5541,2752512,952.793,6684.74,3594.5,0.04996,47.6,75.4,95.2,97.8,96.66
+qwen25_05b_par_adapter_b64,parallel_adapter,2752512,0.5541,2752512,952.793,6684.52,3604.2,0.04272,47.6,77.6,95.6,98.0,96.96
+qwen25_05b_lora_r20,lora,2703360,0.5442,2703360,952.605,7088.85,3363.0,0.04474,47.6,77.8,95.6,97.8,97.18
+qwen25_05b_mam_adapter,mam_adapter,4489472,0.9006,2764800,959.419,6822.81,3490.4,0.04255,3.4,77.4,95.8,98.2,96.96
+qwen25_05b_qlora_nf4,qlora,2703360,0.5443,2703360,446.157,7272.96,2394.7,0.04684,31.2,76.6,95.0,97.8,96.99
+qwen25_05b_qmam_nf4,qmam,4489472,0.9006,2764800,452.97,7013.72,2524.2,0.04518,1.8,76.6,95.0,97.8,96.57

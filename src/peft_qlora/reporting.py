@@ -105,9 +105,9 @@ def generate_empirical_report(
     # 2. Write Markdown summary table
     md_path = out_root / "empirical_summary.md"
     md_lines = [
-        "# Text-to-SQL Unified PEFT (He et al., 2021) & QLoRA Ablation Results",
+        "# Text-to-SQL unified PEFT (He et al., 2021) and QLoRA ablation results",
         "",
-        "| Method | He 2021 Insertion & Target | Trainable Params (%) | Backbone Storage | Peak VRAM | Best Val Loss | Exact Match (Before -> After) | Schema-Exec (%) | Token F1 (%) |",
+        "| Method | He 2021 insertion & target | Trainable params (%) | Backbone storage | Peak VRAM | Best val loss | Exact match (before -> after) | Schema-exec (%) | Token F1 (%) |",
         "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for r, row in zip(runs, csv_rows, strict=True):
@@ -126,34 +126,100 @@ def generate_empirical_report(
     md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
     generated["markdown"] = md_path
 
-    # 3. Empirical Pareto & Memory bar plot
-    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.8), dpi=160)
+    # 3. Empirical 3-panel publication figure (Val Loss Convergence, Test EM/Exec, Storage MB)
+    fig, axes = plt.subplots(1, 3, figsize=(16.5, 4.9), dpi=180)
     methods = [row["method"] for row in csv_rows]
+    em_before = [row["before_em_pct"] for row in csv_rows]
     em_after = [row["after_em_pct"] for row in csv_rows]
     exec_after = [row["after_schema_exec_pct"] for row in csv_rows]
     storage_mb = [row["model_storage_mb"] for row in csv_rows]
 
-    x = np.arange(len(methods))
-    w = 0.36
-    axes[0].bar(x - w / 2, em_after, width=w, label="Exact Match (%)", color="#2563eb")
-    axes[0].bar(x + w / 2, exec_after, width=w, label="Schema Executable (%)", color="#10b981")
-    axes[0].set_xticks(x)
-    axes[0].set_xticklabels(methods, rotation=25, ha="right")
-    axes[0].set_ylabel("Score (%)")
-    axes[0].set_title("Text-to-SQL Performance Across Unified PEFT")
-    axes[0].grid(axis="y", alpha=0.25)
-    axes[0].legend()
+    # Panel A: Epoch-by-Epoch Validation Loss (Epochs 1..N) from history.csv
+    palette = {
+        "prefix_tuning": "#64748b",
+        "sequential_adapter": "#f97316",
+        "parallel_adapter": "#10b981",
+        "lora": "#2563eb",
+        "mam_adapter": "#eab308",
+        "qlora": "#7c3aed",
+        "qmam": "#db2777",
+        "full_ft": "#ef4444",
+    }
+    plotted_history = False
+    for r in runs:
+        m_name = str(r.get("method", ""))
+        hist_file = Path(str(r.get("_run_dir", ""))) / "history.csv"
+        if not hist_file.is_file():
+            continue
+        epochs_x: list[float] = []
+        vloss_y: list[float] = []
+        with hist_file.open("r", encoding="utf-8") as hf:
+            for hrow in csv.DictReader(hf):
+                ep = float(hrow.get("epoch", 0.0))
+                if ep >= 1.0:
+                    epochs_x.append(ep)
+                    vloss_y.append(float(hrow.get("val_loss", 0.0)))
+        if epochs_x:
+            ls = "--" if m_name in {"qlora", "qmam"} else "-"
+            axes[0].plot(
+                epochs_x,
+                vloss_y,
+                marker="o",
+                lw=2.1,
+                ls=ls,
+                color=palette.get(m_name, "#334155"),
+                label=m_name,
+            )
+            plotted_history = True
 
+    if plotted_history:
+        axes[0].set_xlabel("Training epoch")
+        axes[0].set_ylabel("Validation cross-entropy loss")
+        axes[0].set_title("Validation loss convergence (epochs 1–3)")
+        axes[0].grid(True, alpha=0.25)
+        axes[0].legend(fontsize=8.0)
+    else:
+        val_losses = [row["val_loss"] for row in csv_rows]
+        axes[0].bar(np.arange(len(methods)), val_losses, color="#3b82f6")
+        axes[0].set_xticks(np.arange(len(methods)))
+        axes[0].set_xticklabels(methods, rotation=25, ha="right")
+        axes[0].set_title("Best validation loss")
+
+    # Panel B: Test exact match (before -> after) & schema executability
+    x = np.arange(len(methods))
+    w = 0.27
+    axes[1].bar(x - w, em_before, width=w, label="Before FT (step-0 EM %)", color="#94a3b8")
+    axes[1].bar(x, em_after, width=w, label="After FT (exact match %)", color="#2563eb")
+    axes[1].bar(x + w, exec_after, width=w, label="After FT (schema-exec %)", color="#10b981")
+    axes[1].set_xticks(x)
+    axes[1].set_xticklabels(methods, rotation=25, ha="right")
+    axes[1].set_ylim(0, 108)
+    axes[1].set_ylabel("Held-out test score (%, N=500)")
+    axes[1].set_title("Text-to-SQL test performance (Qwen2.5-0.5B)")
+    axes[1].grid(axis="y", alpha=0.25)
+    axes[1].legend(fontsize=8.0, loc="lower right")
+
+    # Panel C: Physical model storage footprint (FP16 vs 4-bit NF4 + double quantization)
     colors = [
         "#7c3aed" if m in {"qlora", "qmam"} else ("#ef4444" if m == "full_ft" else "#3b82f6")
         for m in methods
     ]
-    axes[1].bar(x, storage_mb, width=0.55, color=colors)
-    axes[1].set_xticks(x)
-    axes[1].set_xticklabels(methods, rotation=25, ha="right")
-    axes[1].set_ylabel("Physical Model Storage (MB)")
-    axes[1].set_title("Memory Footprint (FP16 vs 4-bit NF4 Double-Quant)")
-    axes[1].grid(axis="y", alpha=0.25)
+    bars = axes[2].bar(x, storage_mb, width=0.55, color=colors)
+    for bar, val in zip(bars, storage_mb, strict=True):
+        axes[2].text(
+            bar.get_x() + bar.get_width() / 2.0,
+            val + 16,
+            f"{val:.0f} MB",
+            ha="center",
+            fontsize=8.0,
+            fontweight="bold",
+        )
+    axes[2].set_xticks(x)
+    axes[2].set_xticklabels(methods, rotation=25, ha="right")
+    axes[2].set_ylim(0, max(storage_mb) * 1.16)
+    axes[2].set_ylabel("Physical model storage (MB)")
+    axes[2].set_title("Backbone storage (FP16 vs. 4-bit NF4 + DQ)")
+    axes[2].grid(axis="y", alpha=0.25)
 
     fig.tight_layout()
     emp_fig_path = fig_dir / "empirical_ablation_overview.png"
@@ -207,18 +273,18 @@ def generate_analytical_figures(report_dir: str | Path = "report") -> dict[str, 
         for r in ranks
     ]
 
-    axes[0].plot(ranks, lora_attn_m, "o-", lw=2.2, label="LoRA (Attn: q,k,v,o)", color="#2563eb")
-    axes[0].plot(ranks, par_ffn_m, "s-", lw=2.2, label="Parallel Adapter (FFN)", color="#10b981")
-    axes[0].plot(ranks, mam_m, "^-", lw=2.2, label="MAM Adapter (Prefix l=16 + FFN)", color="#f59e0b")
-    axes[0].plot(ranks, lora_all_m, "d--", lw=2.0, label="LoRA (All 7 Linear Projs)", color="#7c3aed")
-    axes[0].set_xlabel("Rank r / Bottleneck Dimension")
-    axes[0].set_ylabel("Effective Inference Trainable Params (Millions)")
-    axes[0].set_title("He et al. (2021) Parameter Scaling on Qwen2.5-0.5B")
+    axes[0].plot(ranks, lora_attn_m, "o-", lw=2.2, label="LoRA (attn: q,k,v,o)", color="#2563eb")
+    axes[0].plot(ranks, par_ffn_m, "s-", lw=2.2, label="Parallel adapter (FFN)", color="#10b981")
+    axes[0].plot(ranks, mam_m, "^-", lw=2.2, label="MAM adapter (prefix l=16 + FFN)", color="#f59e0b")
+    axes[0].plot(ranks, lora_all_m, "d--", lw=2.0, label="LoRA (all 7 linear projs)", color="#7c3aed")
+    axes[0].set_xlabel("Rank r / bottleneck dimension")
+    axes[0].set_ylabel("Effective inference trainable params (millions)")
+    axes[0].set_title("He et al. (2021) parameter scaling on Qwen2.5-0.5B")
     axes[0].grid(True, alpha=0.25)
     axes[0].legend(fontsize=8.5)
 
-    # Panel B: Backbone + Optimizer state VRAM breakdown for 0.5B across training regimes
-    regimes = ["Full FT\n(FP32 Master + AdamW)", "Unified PEFT\n(FP16 + MAM r=64)", "QLoRA / Q-MAM\n(4-bit NF4 + DQ)"]
+    # Panel B: Backbone + optimizer state VRAM breakdown for 0.5B across training regimes
+    regimes = ["Full FT\n(FP32 master + AdamW)", "Unified PEFT\n(FP16 + MAM r=64)", "QLoRA / Q-MAM\n(4-bit NF4 + DQ)"]
     # Non-embedding linear weights ~357.8M, embeddings ~136.1M (tied)
     weights_gb = [
         (total_qwen_params * 4) / (1024**3),
@@ -231,13 +297,13 @@ def generate_analytical_figures(report_dir: str | Path = "report") -> dict[str, 
         (3_500_000 * 12) / (1024**3),
     ]
     x_pos = np.arange(len(regimes))
-    axes[1].bar(x_pos, weights_gb, width=0.5, label="Backbone Weights (GB)", color="#3b82f6")
+    axes[1].bar(x_pos, weights_gb, width=0.5, label="Backbone weights (GB)", color="#3b82f6")
     axes[1].bar(
         x_pos,
         opt_grad_gb,
         width=0.5,
         bottom=weights_gb,
-        label="Gradients + AdamW States (GB)",
+        label="Gradients + AdamW states (GB)",
         color="#f97316",
     )
     for i, (w_val, o_val) in enumerate(zip(weights_gb, opt_grad_gb, strict=True)):
@@ -252,8 +318,8 @@ def generate_analytical_figures(report_dir: str | Path = "report") -> dict[str, 
     axes[1].set_xticks(x_pos)
     axes[1].set_xticklabels(regimes)
     axes[1].set_ylim(0, max(w + o for w, o in zip(weights_gb, opt_grad_gb, strict=True)) * 1.18)
-    axes[1].set_ylabel("Static Memory Footprint (GB)")
-    axes[1].set_title("Static Memory Reduction (Weights + Gradients + AdamW)")
+    axes[1].set_ylabel("Static memory footprint (GB)")
+    axes[1].set_title("Static memory reduction (weights + gradients + AdamW)")
     axes[1].grid(axis="y", alpha=0.25)
     axes[1].legend(fontsize=8.5)
 
@@ -293,7 +359,7 @@ def generate_analytical_figures(report_dir: str | Path = "report") -> dict[str, 
     fig2, axes2 = plt.subplots(1, 2, figsize=(13, 4.6), dpi=180)
     z_grid = np.linspace(-3.2, 3.2, 400)
     pdf = (1.0 / np.sqrt(2.0 * np.pi)) * np.exp(-0.5 * z_grid**2)
-    axes2[0].plot(z_grid, pdf, color="#1e293b", lw=2.0, label="Standard Normal Density N(0, 1)")
+    axes2[0].plot(z_grid, pdf, color="#1e293b", lw=2.0, label="Standard normal density N(0, 1)")
     # Scale codebook by typical block max (~2.5 sigma for B=64) to illustrate quantile concentration
     scaled_cb = codebook * 2.5
     for idx_c, val in enumerate(scaled_cb):
@@ -303,24 +369,24 @@ def generate_analytical_figures(report_dir: str | Path = "report") -> dict[str, 
             alpha=0.65,
             ls="--",
             lw=1.1,
-            label="NF4 Quantile Bins (16 levels)" if idx_c == 0 else None,
+            label="NF4 quantile bins (16 levels)" if idx_c == 0 else None,
         )
-    axes2[0].axvline(0.0, color="#ef4444", lw=1.8, label="Exact Zero Bin (0.0)")
-    axes2[0].set_xlabel("Normalized Weight Value")
-    axes2[0].set_ylabel("Probability Density")
-    axes2[0].set_title("Information-Theoretic NF4 Quantiles (Dense Near Zero)")
+    axes2[0].axvline(0.0, color="#ef4444", lw=1.8, label="Exact zero bin (0.0)")
+    axes2[0].set_xlabel("Normalized weight value")
+    axes2[0].set_ylabel("Probability density")
+    axes2[0].set_title("Information-theoretic NF4 quantiles (dense near zero)")
     axes2[0].grid(True, alpha=0.2)
     axes2[0].legend(fontsize=8.5)
 
-    axes2[1].plot(block_sizes, int4_uniform_rmse, "s--", lw=2.0, color="#ef4444", label="Uniform 4-bit (Symmetric Grid)")
-    axes2[1].plot(block_sizes, nf4_sq_rmse, "o-", lw=2.2, color="#2563eb", label="NF4 (FP32 Block Scales)")
-    axes2[1].plot(block_sizes, nf4_dq_rmse, "^-", lw=2.0, color="#10b981", label="NF4 + Double Quantization (INT8 Scales)")
+    axes2[1].plot(block_sizes, int4_uniform_rmse, "s--", lw=2.0, color="#ef4444", label="Uniform 4-bit (symmetric grid)")
+    axes2[1].plot(block_sizes, nf4_sq_rmse, "o-", lw=2.2, color="#2563eb", label="NF4 (FP32 block scales)")
+    axes2[1].plot(block_sizes, nf4_dq_rmse, "^-", lw=2.0, color="#10b981", label="NF4 + double quantization (INT8 scales)")
     axes2[1].set_xscale("log", base=2)
     axes2[1].set_xticks(block_sizes)
     axes2[1].set_xticklabels([str(b) for b in block_sizes])
-    axes2[1].set_xlabel("Quantization Block Size B1")
-    axes2[1].set_ylabel("Normalized Reconstruction RMSE (||W - W_hat||_2 / ||W||_2)")
-    axes2[1].set_title("4-bit Reconstruction Error: Uniform INT4 vs. NF4 + DQ")
+    axes2[1].set_xlabel("Quantization block size B1")
+    axes2[1].set_ylabel("Normalized reconstruction RMSE (||W - W_hat||_2 / ||W||_2)")
+    axes2[1].set_title("4-bit reconstruction error: uniform INT4 vs. NF4 + DQ")
     axes2[1].grid(True, alpha=0.25)
     axes2[1].legend(fontsize=8.5)
 

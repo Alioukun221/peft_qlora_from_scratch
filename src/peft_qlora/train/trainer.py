@@ -146,7 +146,18 @@ def load_backbone_and_tokenizer(
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
+    import transformers
+    from packaging.version import Version
+
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(
+            model_name, trust_remote_code=True, local_files_only=True
+        )
+        local_only = True
+    except OSError:
+        tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
+        local_only = False
+
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
         tokenizer.pad_token_id = tokenizer.eos_token_id
@@ -158,10 +169,16 @@ def load_backbone_and_tokenizer(
         if (is_full_ft and backbone_dtype == torch.float16)
         else backbone_dtype
     )
+    dtype_kwarg = (
+        {"dtype": load_dtype}
+        if Version(transformers.__version__) >= Version("5.0.0")
+        else {"torch_dtype": load_dtype}
+    )
     model = AutoModelForCausalLM.from_pretrained(
         model_name,
-        torch_dtype=load_dtype,
         trust_remote_code=True,
+        local_files_only=local_only,
+        **dtype_kwarg,
     )
     model.to(device)
     return model, tokenizer
@@ -248,14 +265,14 @@ def _write_before_after_markdown(
 ) -> None:
     """Render a side-by-side Before vs. After Text-to-SQL qualitative Markdown comparison."""
     lines = [
-        f"# Qualitative Text-to-SQL Comparison — `{run_name}` (`{method}`)",
+        f"# Qualitative text-to-SQL comparison — `{run_name}` (`{method}`)",
         "",
-        "## Aggregate Test Metrics (Before vs. After Fine-Tuning)",
+        "## Aggregate test metrics (before vs. after fine-tuning)",
         "",
-        "| Stage | Exact Match (%) | Schema Executable (%) | SQLite Syntax Valid (%) | SQL Token F1 (%) |",
+        "| Stage | Exact match (%) | Schema executable (%) | SQLite syntax valid (%) | SQL token F1 (%) |",
         "| :--- | :---: | :---: | :---: | :---: |",
         (
-            f"| **Before (Untuned Base)** | {before_report.exact_match * 100:.2f}% | "
+            f"| **Before (untuned base)** | {before_report.exact_match * 100:.2f}% | "
             f"{before_report.schema_exec_rate * 100:.2f}% | "
             f"{before_report.syntax_valid_rate * 100:.2f}% | "
             f"{before_report.token_f1 * 100:.2f}% |"
@@ -267,7 +284,7 @@ def _write_before_after_markdown(
             f"**{after_report.token_f1 * 100:.2f}%** |"
         ),
         "",
-        "## Sample Predictions on Held-Out Test Queries",
+        "## Sample predictions on held-out test queries",
         "",
     ]
 
